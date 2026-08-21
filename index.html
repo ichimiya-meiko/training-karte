@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FAFBF8">
+<title>トレーニングカルテ</title>
+<style>
+  :root{
+    --paper:#FAFBF8; --grid:#DCE6E1; --ink:#17324B; --inkSoft:#5C6E7C;
+    --red:#D6453D; --amber:#C8892A; --line:#C9D6CF; --white:#fff;
+    --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","MS PMincho",serif;
+    --gothic:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--gothic);color:var(--ink);background:var(--paper);
+       min-height:100vh;font-size:15px;line-height:1.6;
+       padding-bottom:env(safe-area-inset-bottom)}
+  .wrap{max-width:760px;margin:0 auto;padding:0 18px}
+  button{font-family:inherit}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+
+  /* ---- ヘッダー ---- */
+  header{border-bottom:2px solid var(--ink);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),
+                     linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:24px 24px;}
+  .head-in{display:flex;justify-content:space-between;align-items:flex-end;
+           flex-wrap:wrap;gap:12px;padding:26px 0 20px}
+  .eyebrow{font-size:11px;letter-spacing:4px;color:var(--inkSoft);margin:0}
+  h1{font-family:var(--mincho);font-size:31px;font-weight:600;letter-spacing:2px;
+     line-height:1.2;margin:2px 0 0}
+  .lead{font-size:12px;color:var(--inkSoft);margin:6px 0 0}
+  .today{text-align:right}
+  .today .d{font-family:var(--mincho);font-size:15px}
+  .streak{font-size:12px;color:var(--inkSoft);margin-top:2px}
+  .streak b{font-size:22px;font-family:var(--mincho);color:var(--red);font-weight:600}
+
+  /* ---- タブ ---- */
+  nav{border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;gap:2px;overflow-x:auto}
+  nav button{padding:13px 15px;font-size:13px;background:none;border:none;cursor:pointer;
+    color:var(--inkSoft);border-bottom:3px solid transparent;white-space:nowrap}
+  nav button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--red)}
+
+  main{padding:26px 0 70px}
+  .muted{font-size:12px;color:var(--inkSoft)}
+  .card{background:var(--white);border:1px solid var(--line);padding:18px}
+  .stack{display:grid;gap:14px}
+  .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+  /* ---- プラン切替 ---- */
+  .plans{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .plans button{padding:8px 12px;font-size:12px;cursor:pointer;border-radius:2px;
+    border:1px solid var(--line);background:transparent;color:var(--inkSoft)}
+  .plans button.on{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+
+  /* ---- 種目カード ---- */
+  .ex-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .ex-name{font-family:var(--mincho);font-size:19px;font-weight:600;margin:0}
+  .tag{font-size:11px;color:var(--inkSoft);border:1px solid var(--line);padding:1px 6px;
+       margin-left:8px;white-space:nowrap}
+  .cue{font-size:12px;color:var(--inkSoft);margin:6px 0 0;max-width:440px;line-height:1.75}
+  .goal{text-align:right;min-width:132px}
+  .goal .lab{font-size:10px;letter-spacing:2px;color:var(--inkSoft);margin:0}
+  .goal .val{font-family:var(--mincho);font-size:21px;margin:2px 0 0}
+  .ex-bot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+          border-top:1px dashed var(--line);margin-top:14px;padding-top:14px}
+  .num{border:none;border-bottom:2px solid var(--line);background:transparent;
+       text-align:center;outline:none;font-family:var(--gothic);color:var(--ink);
+       font-size:17px;width:62px;padding:2px 0}
+  .num:focus{border-bottom-color:var(--red)}
+  .marks{display:flex;gap:2px;margin-left:auto}
+  .marks button{width:46px;height:46px;display:grid;place-items:center;cursor:pointer;
+    background:transparent;border:1px solid transparent;opacity:.35;border-radius:2px}
+  .marks button.on{opacity:1;background:var(--white);border-color:var(--ink)}
+
+  .primary{padding:16px;background:var(--ink);color:var(--paper);border:none;
+    font-size:15px;letter-spacing:4px;cursor:pointer;font-family:var(--mincho);width:100%}
+  .ghost{padding:10px 18px;background:transparent;border:1px solid var(--line);
+    color:var(--inkSoft);font-size:13px;cursor:pointer;border-radius:2px}
+  .solid{padding:11px 20px;background:var(--ink);color:var(--paper);border:none;
+    font-size:13px;cursor:pointer}
+  .danger{padding:12px;border:1px solid var(--red);background:transparent;color:var(--red);
+    font-size:13px;cursor:pointer;width:100%}
+
+  /* ---- 結果 ---- */
+  .result{margin-top:26px;border:2px solid var(--red);background:var(--white);padding:20px}
+  .result h2{font-family:var(--mincho);font-size:19px;color:var(--red);margin:0;font-weight:600}
+  .result li{display:flex;align-items:center;gap:12px;font-size:14px}
+  .result .nm{min-width:180px}
+  .result .nx{color:var(--red);font-family:var(--mincho);font-size:16px}
+  ul{list-style:none;margin:0;padding:0}
+
+  /* ---- 体重 ---- */
+  .kpis{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;margin-bottom:24px}
+  .kpi .lab{font-size:10px;letter-spacing:2px;color:var(--inkSoft);margin:0}
+  .kpi .big{font-family:var(--mincho);font-size:44px;line-height:1.1;margin:0}
+  .kpi .mid{font-family:var(--mincho);font-size:28px;margin:0}
+  .kpi .u{font-size:15px}
+  svg.chart{display:block;width:100%;height:auto}
+  .whist li{display:flex;justify-content:space-between;font-size:13px;
+    border-bottom:1px dashed var(--line);padding:7px 0;color:var(--inkSoft)}
+  .whist button{background:none;border:none;color:var(--red);cursor:pointer;font-size:12px}
+
+  /* ---- ログ ---- */
+  .log-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .log-head .dt{font-family:var(--mincho);font-size:17px}
+  .log-marks{margin-left:auto;display:flex;gap:2px}
+
+  /* ---- 設定 ---- */
+  .set{display:grid;gap:22px;max-width:480px}
+  .set label{font-size:13px;color:var(--inkSoft);display:block}
+  .set .num{width:88px;font-size:20px;font-family:var(--mincho);margin-left:10px}
+  .tlist li{display:flex;justify-content:space-between;font-size:13px;
+    border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:6px}
+  .tlist .v{font-family:var(--mincho)}
+
+  @keyframes penDraw{from{stroke-dashoffset:130}to{stroke-dashoffset:0}}
+  .pen{stroke-dasharray:130;animation:penDraw .4s ease-out both}
+  @media (prefers-reduced-motion:reduce){.pen{animation:none;stroke-dasharray:none}}
+  @media (max-width:520px){
+    h1{font-size:26px} .goal{text-align:left;min-width:0}
+    .marks{margin-left:0} .kpi .big{font-size:38px}
+  }
+</style>
+</head>
+<body>
+
+<header><div class="wrap head-in">
+  <div>
+    <p class="eyebrow">TRAINING KARTE</p>
+    <h1>トレーニングカルテ</h1>
+    <p class="lead">記録する。◯をつける。次の一歩が決まる。</p>
+  </div>
+  <div class="today">
+    <div class="d" id="hd-date"></div>
+    <div class="streak">継続 <b id="hd-streak">0</b> 日</div>
+  </div>
+</div></header>
+
+<nav><div class="wrap" id="tabs"></div></nav>
+<main><div class="wrap" id="app"></div></main>
+
+<script>
+"use strict";
+
+/* ============================================================
+   トレーニングカルテ  ver.1（単一HTML／localStorage保存）
+   ◯△☓の記録 → 次回の目標が自動で決まる
+   ============================================================ */
+
+/* ---------- 種目マスタ ---------- */
+var EX = {
+  press:   {name:"ダンベルフロアプレス", part:"胸",        unit:"回", cue:"肩甲骨を寄せて、肘は体から45度。下ろす方を3秒かけて。"},
+  row:     {name:"ワンハンドロウ",       part:"背中",      unit:"回", side:true, cue:"胸を張ったまま、肘をお尻に向かって引く。腕でなく背中で引く。"},
+  shoulder:{name:"ショルダープレス",     part:"肩",        unit:"回", cue:"肋骨を締めて、耳の横から真上へ。腰を反らさない。"},
+  curl:    {name:"ダンベルカール",       part:"腕",        unit:"回", side:true, cue:"肘を体の横に固定。下ろす3秒がいちばん効く。"},
+  squat:   {name:"ゴブレットスクワット", part:"脚全体",    unit:"回", cue:"胸を張って、膝とつま先を同じ向きに。太ももが床と平行まで。"},
+  rdl:     {name:"ルーマニアンデッドリフト",part:"裏もも・お尻",unit:"回", cue:"膝は軽く曲げたまま、お尻を後ろへ。背中は最後まで真っ直ぐ。"},
+  bulg:    {name:"ブルガリアンスクワット",part:"脚・お尻",  unit:"回", side:true, cue:"後ろ足は台に乗せるだけ。体重は前足に9割。まずは自重から。"},
+  plank:   {name:"プランク",             part:"体幹",      unit:"秒", noWeight:true, cue:"頭からかかとまで一直線。腰が落ちたらそこで終了。"},
+  run:     {name:"ランニング",           part:"有酸素",    unit:"分", noWeight:true, cue:"会話ができる速さで。息が上がりすぎたら歩いてOK。"},
+  walk:    {name:"早歩き",               part:"有酸素",    unit:"分", noWeight:true, cue:"少し大股で、腕を振って。"},
+  swim:    {name:"水泳",                 part:"全身・回復",unit:"m",  noWeight:true, cue:"泳法は自由。止まってもいいので、距離を積む。"}
+};
+
+/* ---------- 週間プラン ---------- */
+var PLANS = {
+  A:{key:"A",label:"筋トレA｜上半身",       items:["press","row","shoulder","curl"]},
+  B:{key:"B",label:"筋トレB｜下半身・体幹", items:["squat","rdl","bulg","plank"]},
+  C:{key:"C",label:"有酸素",               items:["run","walk"]},
+  S:{key:"S",label:"水泳",                 items:["swim"]},
+  R:{key:"R",label:"休養日",               items:[]}
+};
+var WEEK = {0:"S",1:"A",2:"C",3:"B",4:"R",5:"A",6:"C"};
+var DOW  = ["日","月","火","水","木","金","土"];
+
+/* ---------- 初期目標 ---------- */
+var INIT_TARGET = {
+  press:{w:12,r:10,s:2}, row:{w:12,r:10,s:2}, shoulder:{w:12,r:8,s:2}, curl:{w:12,r:10,s:2},
+  squat:{w:12,r:10,s:2}, rdl:{w:12,r:10,s:2}, bulg:{w:0,r:8,s:2}, plank:{w:0,r:20,s:2},
+  run:{w:0,r:7,s:1}, walk:{w:0,r:10,s:1}, swim:{w:0,r:100,s:1}
+};
+var REP_LADDER = [8,10,12,15];
+
+/* ---------- 進化ロジック（ダブルプログレッション） ---------- */
+function evolve(id, t, mark){
+  var n = {w:t.w, r:t.r, s:t.s};
+  function up(v,step,cap){ return Math.min(v+step,cap); }
+  function dn(v,step,floor){ return Math.max(v-step,floor); }
+
+  if(id==="run"||id==="walk"){
+    if(mark==="o") n.r = up(n.r,1,40);
+    if(mark==="x") n.r = dn(n.r,2,5);
+    return n;
+  }
+  if(id==="swim"){
+    if(mark==="o") n.r = up(n.r,25,800);
+    if(mark==="x") n.r = dn(n.r,25,50);
+    return n;
+  }
+  if(id==="plank"){
+    if(mark==="o") n.r = up(n.r,10,90);
+    if(mark==="x") n.r = dn(n.r,10,15);
+    return n;
+  }
+  // 筋トレ：回数 → セット → 重量 の順に進化
+  if(mark==="o"){
+    var i = REP_LADDER.findIndex(function(v){ return v >= n.r; });
+    if(i >= 0 && i < REP_LADDER.length-1){ n.r = REP_LADDER[i+1]; }
+    else if(n.s < 3){ n.s += 1; n.r = REP_LADDER[1]; }
+    else { n.w = n.w + 2; n.r = REP_LADDER[1]; }
+  }
+  if(mark==="x"){
+    var j = REP_LADDER.findIndex(function(v){ return v >= n.r; });
+    n.r = j > 0 ? REP_LADDER[j-1] : REP_LADDER[0];
+  }
+  return n; // △ は据え置き＝同じ目標をもう一度
+}
+function evolveLabel(id, b, a){
+  if(b.w !== a.w) return "重量 " + b.w + "→" + a.w + "kg";
+  if(b.s !== a.s) return "セット " + b.s + "→" + a.s;
+  if(b.r !== a.r) return b.r + "→" + a.r + EX[id].unit;
+  return "同じ目標でもう一度";
+}
+
+/* ---------- 手書き記号 ---------- */
+function svgMark(kind, size){
+  var s = size || 26;
+  var head = '<svg viewBox="0 0 40 40" width="'+s+'" height="'+s+'" aria-hidden="true">';
+  if(kind==="o") return head+'<path class="pen" d="M21 4.5C32 4 37.5 12 37 20.5 36.5 29.5 30 36 20 36 10.5 36 3 29.5 3 20.5 3 11.5 10 4.5 20 4.5" fill="none" stroke="#D6453D" stroke-width="3.2" stroke-linecap="round"/></svg>';
+  if(kind==="d") return head+'<path class="pen" d="M20 5 36 34 4 34.5 20 5.5" fill="none" stroke="#C8892A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return head+'<path class="pen" d="M7 7 33.5 33" fill="none" stroke="#5C6E7C" stroke-width="3.2" stroke-linecap="round"/><path class="pen" d="M33 7.5 7 33" fill="none" stroke="#5C6E7C" stroke-width="3.2" stroke-linecap="round"/></svg>';
+}
+var MARK_LABEL = {o:"目標どおり", d:"あと少し", x:"届かなかった"};
+
+/* ---------- ユーティリティ ---------- */
+function todayISO(){
+  var d = new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function isoOf(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function fmtDate(iso){
+  var d = new Date(iso+"T00:00:00");
+  return (d.getMonth()+1)+"/"+d.getDate()+"（"+DOW[d.getDay()]+"）";
+}
+function shortDate(iso){
+  var d = new Date(iso+"T00:00:00");
+  return (d.getMonth()+1)+"/"+d.getDate();
+}
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function goalText(id, t){
+  var ex = EX[id], out = "";
+  if(!ex.noWeight && t.w > 0) out += t.w + "kg × ";
+  out += t.r + ex.unit;
+  if(t.s > 1) out += " × " + t.s + "セット";
+  return out;
+}
+
+/* ---------- 保存 ---------- */
+var KEY = "training-karte:v1";
+function defaultData(){
+  return {
+    profile:{height:174, target:75.0},
+    targets:JSON.parse(JSON.stringify(INIT_TARGET)),
+    weights:[{date:todayISO(), kg:81.4}],
+    sessions:[]
+  };
+}
+var data, tab = "today", planKey = WEEK[new Date().getDay()];
+var marks = {}, actual = {}, saved = null;
+
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    data = raw ? JSON.parse(raw) : defaultData();
+  }catch(e){ data = defaultData(); }
+  // 種目マスタが増えても壊れないよう補完
+  Object.keys(INIT_TARGET).forEach(function(id){
+    if(!data.targets[id]) data.targets[id] = JSON.parse(JSON.stringify(INIT_TARGET[id]));
+  });
+  if(!data.profile) data.profile = {height:174,target:75.0};
+  if(!data.weights) data.weights = [];
+  if(!data.sessions) data.sessions = [];
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch(e){ alert("保存できませんでした。ブラウザの容量やプライベートモードをご確認ください。"); }
+}
+
+/* ---------- 集計 ---------- */
+function sortedWeights(){
+  return data.weights.slice().sort(function(a,b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+}
+function streak(){
+  var set = {};
+  data.sessions.forEach(function(s){ set[s.date] = true; });
+  var n = 0, d = new Date();
+  for(var i=0;i<400;i++){
+    var iso = isoOf(d), rest = (WEEK[d.getDay()] === "R");
+    if(set[iso] || rest) n++;
+    else if(i !== 0) break;
+    d.setDate(d.getDate()-1);
+  }
+  return n;
+}
+
+/* ---------- 体重グラフ（自前SVG） ---------- */
+function chartSVG(){
+  var ws = sortedWeights();
+  if(ws.length === 0) return '<p class="muted">まだ体重の記録がありません。</p>';
+
+  var W=700,H=270,PL=46,PR=44,PT=18,PB=30;
+  var pts = ws.map(function(w,i){
+    var win = ws.slice(Math.max(0,i-6), i+1);
+    var sum = win.reduce(function(a,v){ return a+v.kg; },0);
+    return {date:w.date, kg:w.kg, ma:Math.round(sum/win.length*10)/10};
+  });
+  // 縦軸は「実測と7日平均」に合わせる。目標が遠いと線が潰れて読めなくなるため。
+  var vals = [];
+  pts.forEach(function(p){ vals.push(p.kg, p.ma); });
+  var min = Math.min.apply(null, vals) - 0.8;
+  var max = Math.max.apply(null, vals) + 0.8;
+  if(max - min < 2){ var mid = (max+min)/2; min = mid - 1; max = mid + 1; }
+
+  var n = pts.length;
+  function X(i){ return n === 1 ? (PL + (W-PL-PR)/2) : PL + (W-PL-PR) * i/(n-1); }
+  function Y(v){ return PT + (H-PT-PB) * (max - v)/(max - min); }
+
+  var out = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="体重の推移">';
+  // 横罫と目盛
+  for(var k=0;k<=4;k++){
+    var v = max - (max-min)*k/4, y = Y(v);
+    out += '<line x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y.toFixed(1)+'" stroke="#DCE6E1" stroke-width="1"/>';
+    out += '<text x="'+(PL-8)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#5C6E7C">'+v.toFixed(1)+'</text>';
+  }
+  // 目標ライン（範囲外なら端に寄せて注記）
+  var tg = data.profile.target;
+  var inRange = (tg >= min && tg <= max);
+  var ty = inRange ? Y(tg) : (tg < min ? (H-PB) : PT);
+  out += '<line x1="'+PL+'" y1="'+ty.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+ty.toFixed(1)+'" stroke="#D6453D" stroke-width="1.2" stroke-dasharray="5 4" opacity="'+(inRange?1:.5)+'"/>';
+  if(inRange){
+    out += '<text x="'+(W-PR+6)+'" y="'+(ty+4).toFixed(1)+'" font-size="11" fill="#D6453D">目標</text>';
+  }else{
+    out += '<text x="'+(PL+6)+'" y="'+(ty-7).toFixed(1)+'" font-size="11" fill="#D6453D">目標 '+tg.toFixed(1)+'kg '+(tg<min?"↓ この先":"↑ この上")+'</text>';
+  }
+
+  // 折れ線
+  function path(key,color,width){
+    var d = pts.map(function(p,i){ return (i?"L":"M") + X(i).toFixed(1) + " " + Y(p[key]).toFixed(1); }).join(" ");
+    return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+  if(n > 1){
+    out += path("kg","#C9D6CF",1.5);
+    out += path("ma","#17324B",2.6);
+  }
+  pts.forEach(function(p,i){
+    out += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="2.6" fill="#5C6E7C"/>';
+  });
+  if(n === 1){
+    out += '<circle cx="'+X(0).toFixed(1)+'" cy="'+Y(pts[0].ma).toFixed(1)+'" r="4" fill="#17324B"/>';
+  }
+  // 日付ラベル（多すぎない範囲で）
+  var step = Math.max(1, Math.ceil(n/7));
+  pts.forEach(function(p,i){
+    if(i % step !== 0 && i !== n-1) return;
+    out += '<text x="'+X(i).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="#5C6E7C">'+shortDate(p.date)+'</text>';
+  });
+  out += '</svg>';
+  return out;
+}
+
+/* ============================================================
+   描画
+   ============================================================ */
+var TABS = [["today","今日のメニュー"],["weight","体重"],["log","これまで"],["set","設定"]];
+
+function render(){
+  document.getElementById("hd-date").textContent = fmtDate(todayISO());
+  document.getElementById("hd-streak").textContent = streak();
+
+  document.getElementById("tabs").innerHTML = TABS.map(function(t){
+    return '<button data-tab="'+t[0]+'" class="'+(tab===t[0]?"on":"")+'">'+t[1]+'</button>';
+  }).join("");
+
+  var app = document.getElementById("app");
+  if(tab==="today")  app.innerHTML = viewToday();
+  if(tab==="weight") app.innerHTML = viewWeight();
+  if(tab==="log")    app.innerHTML = viewLog();
+  if(tab==="set")    app.innerHTML = viewSet();
+}
+
+/* ---------- 今日 ---------- */
+function viewToday(){
+  var plan = PLANS[planKey], dow = new Date().getDay();
+  var html = '<div class="plans">' + Object.keys(PLANS).map(function(k){
+    return '<button data-plan="'+k+'" class="'+(planKey===k?"on":"")+'">'+PLANS[k].label+'</button>';
+  }).join("") + '</div>';
+
+  html += '<p class="muted" style="margin:0 0 18px">今日は'+DOW[dow]+'曜日。基本の設計では「'+PLANS[WEEK[dow]].label+'」の日です。</p>';
+
+  if(plan.items.length === 0){
+    html += '<div class="card"><p style="font-family:var(--mincho);font-size:20px;margin:0">今日は休養日です</p>'
+         +  '<p class="muted" style="line-height:1.9;margin:10px 0 0">筋肉が育つのは、動かしている間ではなく休んでいる間です。<br>'
+         +  'よく寝て、たんぱく質を摂って、明日に備えましょう。散歩くらいなら大歓迎です。</p></div>';
+    return html + resultBlock();
+  }
+
+  html += '<div class="stack">';
+  plan.items.forEach(function(id){
+    var ex = EX[id], t = data.targets[id], m = marks[id];
+    html += '<div class="card">'
+      + '<div class="ex-top"><div>'
+      +   '<h3 class="ex-name">'+ex.name+'<span class="tag">'+ex.part+'</span></h3>'
+      +   '<p class="cue">'+ex.cue+'</p>'
+      + '</div><div class="goal">'
+      +   '<p class="lab">今日の目標</p><p class="val">'+goalText(id,t)+'</p>'
+      +   (ex.side ? '<p class="muted" style="margin:0">左右それぞれ</p>' : '')
+      + '</div></div>'
+      + '<div class="ex-bot">'
+      +   '<label class="muted">実際にできた数 '
+      +     '<input class="num" type="number" inputmode="numeric" data-act="'+id+'" placeholder="'+t.r+'" value="'+(actual[id]!==undefined?actual[id]:"")+'">'
+      +     ' <span>'+ex.unit+'</span></label>'
+      +   '<div class="marks">'
+      +     ["o","d","x"].map(function(k){
+              return '<button data-mark="'+id+'" data-val="'+k+'" title="'+MARK_LABEL[k]+'" aria-label="'+MARK_LABEL[k]+'" class="'+(m===k?"on":"")+'">'+svgMark(k)+'</button>';
+            }).join("")
+      +   '</div>'
+      + '</div></div>';
+  });
+  html += '<button class="primary" id="save-session">今日の記録をつける</button></div>';
+  return html + resultBlock();
+}
+function resultBlock(){
+  if(!saved) return "";
+  return '<div class="result"><h2>次回の目標が決まりました</h2>'
+    + '<p class="muted" style="margin:4px 0 0">◯なら一段上へ。△は同じ目標でもう一度。☓は一段下げて、確実に積み直します。</p>'
+    + '<ul style="margin-top:14px;display:grid;gap:8px">'
+    + saved.entries.map(function(e){
+        return '<li><span style="display:inline-grid;place-items:center;width:26px">'+svgMark(e.mark,20)+'</span>'
+             + '<span class="nm">'+EX[e.id].name+'</span><span class="nx">'+e.note+'</span></li>';
+      }).join("")
+    + '</ul></div>';
+}
+
+/* ---------- 体重 ---------- */
+function viewWeight(){
+  var ws = sortedWeights();
+  var latest = ws.length ? ws[ws.length-1] : null;
+  var h = (data.profile.height||174)/100;
+  var bmi = latest ? latest.kg/(h*h) : null;
+
+  var html = '<div class="kpis">'
+    + '<div class="kpi"><p class="lab">いまの体重</p><p class="big">'+(latest?latest.kg.toFixed(1):"—")+'<span class="u"> kg</span></p></div>'
+    + '<div class="kpi"><p class="lab">BMI</p><p class="mid">'+(bmi?bmi.toFixed(1):"—")+'</p></div>'
+    + '<div class="kpi"><p class="lab">目標まで</p><p class="mid" style="color:var(--red)">'
+    +   (latest ? (latest.kg - data.profile.target).toFixed(1) : "—")+'<span style="font-size:14px"> kg</span></p></div>'
+    + '</div>';
+
+  html += '<div class="row" style="margin-bottom:24px">'
+    + '<label class="muted">今日の体重 <input class="num" style="width:96px;font-size:22px;font-family:var(--mincho)" '
+    +   'type="number" step="0.1" inputmode="decimal" placeholder="81.4" id="w-in"> <span>kg</span></label>'
+    + '<button class="solid" id="w-save">記録する</button></div>';
+
+  html += '<div class="card" style="padding:18px 10px 8px">'
+    + '<p class="muted" style="margin:0 0 8px;padding-left:10px;letter-spacing:2px">実測（細線）と7日平均（太線）</p>'
+    + chartSVG() + '</div>';
+
+  html += '<p class="muted" style="line-height:1.9;margin-top:14px">体重は水分で1〜2kg簡単に動きます。日々の上下ではなく、'
+       +  '太い線（7日平均）の向きだけを見てください。週に0.3〜0.5kgの下がり方なら、筋肉を残したまま落ちている良いペースです。</p>';
+
+  if(ws.length){
+    html += '<p class="lab muted" style="letter-spacing:2px;margin:26px 0 6px">直近の記録</p><ul class="whist">'
+      + ws.slice(-10).reverse().map(function(w){
+          return '<li><span>'+fmtDate(w.date)+'</span><span style="font-family:var(--mincho);color:var(--ink)">'+w.kg.toFixed(1)+' kg</span>'
+               + '<button data-del-w="'+w.date+'">削除</button></li>';
+        }).join("") + '</ul>';
+  }
+  return html;
+}
+
+/* ---------- これまで ---------- */
+function viewLog(){
+  if(data.sessions.length === 0){
+    return '<div style="border:1px dashed var(--line);padding:36px;text-align:center">'
+      + '<p style="font-family:var(--mincho);font-size:18px;margin:0">まだ記録がありません</p>'
+      + '<p class="muted" style="margin:8px 0 0">「今日のメニュー」から1件つけると、ここに積み上がります。</p></div>';
+  }
+  return '<div class="stack">' + data.sessions.map(function(s,i){
+    return '<div class="card"><div class="log-head">'
+      + '<span class="dt">'+fmtDate(s.date)+'</span><span class="muted">'+esc(s.label)+'</span>'
+      + '<span class="log-marks">'+s.entries.map(function(e){ return svgMark(e.mark,17); }).join("")+'</span>'
+      + '<button style="background:none;border:none;color:var(--inkSoft);cursor:pointer;font-size:12px" data-del-s="'+i+'">削除</button>'
+      + '</div><ul style="margin-top:10px;display:grid;gap:5px">'
+      + s.entries.map(function(e){
+          var ex = EX[e.id] || {name:e.id, unit:""};
+          return '<li class="muted">'+ex.name+'：'+(e.target.w>0?e.target.w+"kg × ":"")+e.actual+ex.unit
+               + (e.target.s>1 ? " × "+e.target.s+"セット" : "")+'</li>';
+        }).join("")
+      + '</ul></div>';
+  }).join("") + '</div>';
+}
+
+/* ---------- 設定 ---------- */
+function viewSet(){
+  var html = '<div class="set">'
+    + '<label>身長 <input class="num" type="number" id="p-height" value="'+data.profile.height+'"> <span>cm</span></label>'
+    + '<label>目標体重 <input class="num" type="number" step="0.1" id="p-target" value="'+data.profile.target+'"> <span>kg</span></label>'
+    + '<div><p class="muted" style="letter-spacing:2px;margin:0 0 8px">いまの目標一覧</p><ul class="tlist">'
+    + Object.keys(data.targets).map(function(id){
+        return '<li><span>'+EX[id].name+'</span><span class="v">'+goalText(id,data.targets[id])+'</span></li>';
+      }).join("")
+    + '</ul></div>'
+    + '<div class="row"><button class="ghost" id="ex-json">バックアップを書き出す</button>'
+    + '<label class="ghost" style="cursor:pointer">読み込む<input type="file" accept="application/json" id="im-json" style="display:none"></label></div>'
+    + '<button class="danger" id="reset">記録をすべて消して最初から</button>'
+    + '</div>';
+  return html;
+}
+
+/* ============================================================
+   操作
+   ============================================================ */
+document.addEventListener("click", function(ev){
+  var el = ev.target.closest ? ev.target.closest("button,label") : null;
+  if(!el) return;
+
+  if(el.dataset.tab){ tab = el.dataset.tab; saved = null; render(); return; }
+  if(el.dataset.plan){ planKey = el.dataset.plan; saved = null; render(); return; }
+
+  if(el.dataset.mark){
+    // 入力中のフォーカスを飛ばさないよう、ここだけ部分更新
+    marks[el.dataset.mark] = el.dataset.val;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-mark="'+el.dataset.mark+'"]'),
+      function(b){ b.classList.toggle("on", b.dataset.val === el.dataset.val); }
+    );
+    return;
+  }
+  if(el.id === "save-session"){ saveSession(); return; }
+  if(el.id === "w-save"){ saveWeight(); return; }
+
+  if(el.dataset.delW){
+    if(!confirm(fmtDate(el.dataset.delW)+"の体重を削除します。よろしいですか？")) return;
+    data.weights = data.weights.filter(function(w){ return w.date !== el.dataset.delW; });
+    save(); render(); return;
+  }
+  if(el.dataset.delS){
+    if(!confirm("この日の記録を削除します。（次回の目標は戻りません）")) return;
+    data.sessions.splice(Number(el.dataset.delS),1);
+    save(); render(); return;
+  }
+  if(el.id === "ex-json"){ exportJSON(); return; }
+  if(el.id === "reset"){
+    if(!confirm("すべての記録と目標を初期状態に戻します。よろしいですか？")) return;
+    data = defaultData(); save(); saved = null; render(); return;
+  }
+});
+
+document.addEventListener("input", function(ev){
+  var t = ev.target;
+  if(t.dataset && t.dataset.act){ actual[t.dataset.act] = t.value; return; }
+  if(t.id === "p-height"){ data.profile.height = Number(t.value) || 174; save(); return; }
+  if(t.id === "p-target"){ data.profile.target = Number(t.value) || 0; save(); return; }
+});
+
+document.addEventListener("keydown", function(ev){
+  if(ev.key === "Enter" && ev.target.id === "w-in"){ saveWeight(); }
+});
+
+document.addEventListener("change", function(ev){
+  if(ev.target.id === "im-json") importJSON(ev.target.files[0]);
+});
+
+/* ---------- 保存処理 ---------- */
+function saveSession(){
+  var plan = PLANS[planKey];
+  var entries = plan.items.map(function(id){
+    var t = data.targets[id];
+    var m = marks[id] || "d";
+    var after = evolve(id, t, m);
+    var a = (actual[id] === undefined || actual[id] === "") ? t.r : Number(actual[id]);
+    return {id:id, mark:m, target:{w:t.w,r:t.r,s:t.s}, actual:a, next:after, note:evolveLabel(id,t,after)};
+  });
+  entries.forEach(function(e){ data.targets[e.id] = e.next; });
+
+  var session = {date:todayISO(), plan:planKey, label:plan.label, entries:entries};
+  data.sessions = [session].concat(data.sessions.filter(function(s){
+    return !(s.date === session.date && s.plan === planKey);
+  }));
+  save();
+  saved = session;
+  marks = {}; actual = {};
+  render();
+  var r = document.querySelector(".result");
+  if(r) r.scrollIntoView({behavior:"smooth", block:"center"});
+}
+
+function saveWeight(){
+  var el = document.getElementById("w-in");
+  var kg = parseFloat(el.value);
+  if(!kg || kg < 30 || kg > 200){ alert("体重は30〜200kgの範囲で入力してください。"); return; }
+  data.weights = data.weights.filter(function(w){ return w.date !== todayISO(); });
+  data.weights.push({date:todayISO(), kg:Math.round(kg*10)/10});
+  save(); render();
+}
+
+/* ---------- バックアップ ---------- */
+function exportJSON(){
+  var blob = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "training-karte-" + todayISO() + ".json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+}
+function importJSON(file){
+  if(!file) return;
+  var fr = new FileReader();
+  fr.onload = function(){
+    try{
+      var d = JSON.parse(fr.result);
+      if(!d.targets || !d.weights) throw new Error("形式が違います");
+      if(!confirm("読み込むと、いまの記録は置き換わります。よろしいですか？")) return;
+      data = d; load2(); save(); render();
+    }catch(e){ alert("読み込めませんでした：" + e.message); }
+  };
+  fr.readAsText(file);
+}
+function load2(){ // 読み込みデータの補完
+  Object.keys(INIT_TARGET).forEach(function(id){
+    if(!data.targets[id]) data.targets[id] = JSON.parse(JSON.stringify(INIT_TARGET[id]));
+  });
+  if(!data.profile) data.profile = {height:174,target:75.0};
+  if(!data.sessions) data.sessions = [];
+}
+
+/* ---------- 起動 ---------- */
+load();
+render();
+</script>
+</body>
+</html>
