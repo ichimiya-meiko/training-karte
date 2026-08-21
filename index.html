@@ -104,6 +104,17 @@
     border-bottom:1px dashed var(--line);padding:7px 0;color:var(--inkSoft)}
   .whist button{background:none;border:none;color:var(--red);cursor:pointer;font-size:12px}
 
+  /* ---- 推移 ---- */
+  .trend-sum li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;
+    border-bottom:1px dashed var(--line);padding:10px 0}
+  .trend-sum .nm{font-size:14px}
+  .trend-sum .pr{font-family:var(--mincho);font-size:15px;color:var(--inkSoft);
+    grid-column:1;grid-row:2}
+  .trend-sum .gr{font-family:var(--mincho);font-size:20px;grid-column:2;grid-row:1/span 2;
+    align-self:center}
+  select.sel{font-family:var(--gothic);font-size:15px;color:var(--ink);background:var(--white);
+    border:1px solid var(--line);border-radius:2px;padding:9px 10px;margin-left:6px;max-width:100%}
+
   /* ---- ログ ---- */
   .log-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
   .log-head .dt{font-family:var(--mincho);font-size:17px}
@@ -273,7 +284,8 @@ function defaultData(){
     sessions:[]
   };
 }
-var data, tab = "today", planKey = WEEK[new Date().getDay()];
+var data, tab = "today", planKey = WEEK[new Date().getDay()], trendId = null;
+var loadedDate = todayISO();  // 開きっぱなしで日付が変わったときの検知用
 var marks = {}, actual = {}, saved = null;
 
 function load(){
@@ -311,77 +323,135 @@ function streak(){
   return n;
 }
 
-/* ---------- 体重グラフ（自前SVG） ---------- */
-function chartSVG(){
-  var ws = sortedWeights();
-  if(ws.length === 0) return '<p class="muted">まだ体重の記録がありません。</p>';
+/* ---------- 折れ線グラフ（自前SVG・体重／種目で共用） ----------
+   rows: [{label:"8/12", a:細線の値|null, b:太線の値|null}]
+   opt : {fmt, target, targetUnit, aria}                        */
+function drawLine(rows, opt){
+  opt = opt || {};
+  var fmt = opt.fmt || function(v){ return v.toFixed(1); };
+  var W=700,H=270,PL=52,PR=44,PT=18,PB=30;
 
-  var W=700,H=270,PL=46,PR=44,PT=18,PB=30;
-  var pts = ws.map(function(w,i){
-    var win = ws.slice(Math.max(0,i-6), i+1);
-    var sum = win.reduce(function(a,v){ return a+v.kg; },0);
-    return {date:w.date, kg:w.kg, ma:Math.round(sum/win.length*10)/10};
-  });
-  // 縦軸は「実測と7日平均」に合わせる。目標が遠いと線が潰れて読めなくなるため。
   var vals = [];
-  pts.forEach(function(p){ vals.push(p.kg, p.ma); });
-  var min = Math.min.apply(null, vals) - 0.8;
-  var max = Math.max.apply(null, vals) + 0.8;
-  if(max - min < 2){ var mid = (max+min)/2; min = mid - 1; max = mid + 1; }
+  rows.forEach(function(r){
+    if(r.a !== null && r.a !== undefined) vals.push(r.a);
+    if(r.b !== null && r.b !== undefined) vals.push(r.b);
+  });
+  if(!vals.length) return '<p class="muted">まだ記録がありません。</p>';
 
-  var n = pts.length;
+  // 縦軸は実データに合わせる。目標が遠いと線が潰れて読めなくなるため。
+  var pad = (Math.max.apply(null,vals) - Math.min.apply(null,vals)) * 0.15 || Math.max(1, Math.max.apply(null,vals)*0.08);
+  var min = Math.min.apply(null, vals) - pad;
+  var max = Math.max.apply(null, vals) + pad;
+  if(max - min < 0.001){ min -= 1; max += 1; }
+  if(min < 0 && Math.min.apply(null,vals) >= 0) min = 0;
+
+  var n = rows.length;
   function X(i){ return n === 1 ? (PL + (W-PL-PR)/2) : PL + (W-PL-PR) * i/(n-1); }
   function Y(v){ return PT + (H-PT-PB) * (max - v)/(max - min); }
 
-  var out = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="体重の推移">';
-  // 横罫と目盛
+  var out = '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+(opt.aria||"推移")+'">';
   for(var k=0;k<=4;k++){
     var v = max - (max-min)*k/4, y = Y(v);
     out += '<line x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y.toFixed(1)+'" stroke="#DCE6E1" stroke-width="1"/>';
-    out += '<text x="'+(PL-8)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#5C6E7C">'+v.toFixed(1)+'</text>';
-  }
-  // 目標ライン（範囲外なら端に寄せて注記）
-  var tg = data.profile.target;
-  var inRange = (tg >= min && tg <= max);
-  var ty = inRange ? Y(tg) : (tg < min ? (H-PB) : PT);
-  out += '<line x1="'+PL+'" y1="'+ty.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+ty.toFixed(1)+'" stroke="#D6453D" stroke-width="1.2" stroke-dasharray="5 4" opacity="'+(inRange?1:.5)+'"/>';
-  if(inRange){
-    out += '<text x="'+(W-PR+6)+'" y="'+(ty+4).toFixed(1)+'" font-size="11" fill="#D6453D">目標</text>';
-  }else{
-    out += '<text x="'+(PL+6)+'" y="'+(ty-7).toFixed(1)+'" font-size="11" fill="#D6453D">目標 '+tg.toFixed(1)+'kg '+(tg<min?"↓ この先":"↑ この上")+'</text>';
+    out += '<text x="'+(PL-8)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#5C6E7C">'+fmt(v)+'</text>';
   }
 
-  // 折れ線
+  // 目標ライン（範囲外なら端に寄せて注記）
+  if(opt.target !== null && opt.target !== undefined){
+    var tg = opt.target, inRange = (tg >= min && tg <= max);
+    var ty = inRange ? Y(tg) : (tg < min ? (H-PB) : PT);
+    out += '<line x1="'+PL+'" y1="'+ty.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+ty.toFixed(1)+'" stroke="#D6453D" stroke-width="1.2" stroke-dasharray="5 4" opacity="'+(inRange?1:.5)+'"/>';
+    if(inRange){
+      out += '<text x="'+(W-PR+6)+'" y="'+(ty+4).toFixed(1)+'" font-size="11" fill="#D6453D">目標</text>';
+    }else{
+      out += '<text x="'+(PL+6)+'" y="'+(ty-7).toFixed(1)+'" font-size="11" fill="#D6453D">目標 '+fmt(tg)+(opt.targetUnit||"")+' '+(tg<min?"↓ この先":"↑ この上")+'</text>';
+    }
+  }
+
   function path(key,color,width){
-    var d = pts.map(function(p,i){ return (i?"L":"M") + X(i).toFixed(1) + " " + Y(p[key]).toFixed(1); }).join(" ");
+    var d = rows.map(function(r,i){ return (i?"L":"M") + X(i).toFixed(1) + " " + Y(r[key]).toFixed(1); }).join(" ");
     return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
   }
+  var hasA = rows[0].a !== null && rows[0].a !== undefined;
+  var hasB = rows[0].b !== null && rows[0].b !== undefined;
   if(n > 1){
-    out += path("kg","#C9D6CF",1.5);
-    out += path("ma","#17324B",2.6);
+    if(hasA) out += path("a","#C9D6CF",1.5);
+    if(hasB) out += path("b","#17324B",2.6);
   }
-  pts.forEach(function(p,i){
-    out += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="2.6" fill="#5C6E7C"/>';
+  rows.forEach(function(r,i){
+    var key = hasA ? "a" : "b";
+    out += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(r[key]).toFixed(1)+'" r="'+(n===1?4:2.6)+'" fill="'+(hasA?"#5C6E7C":"#17324B")+'"/>';
   });
-  if(n === 1){
-    out += '<circle cx="'+X(0).toFixed(1)+'" cy="'+Y(pts[0].ma).toFixed(1)+'" r="4" fill="#17324B"/>';
+  if(n === 1 && hasA && hasB){
+    out += '<circle cx="'+X(0).toFixed(1)+'" cy="'+Y(rows[0].b).toFixed(1)+'" r="4" fill="#17324B"/>';
   }
-  // 日付ラベル（多すぎない範囲で）
   var step = Math.max(1, Math.ceil(n/7));
-  pts.forEach(function(p,i){
+  rows.forEach(function(r,i){
     if(i % step !== 0 && i !== n-1) return;
-    out += '<text x="'+X(i).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="#5C6E7C">'+shortDate(p.date)+'</text>';
+    out += '<text x="'+X(i).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="#5C6E7C">'+r.label+'</text>';
   });
-  out += '</svg>';
-  return out;
+  return out + '</svg>';
 }
 
+/* ---------- 体重グラフ（実測＋7日平均） ---------- */
+function chartSVG(){
+  var ws = sortedWeights();
+  if(ws.length === 0) return '<p class="muted">まだ体重の記録がありません。</p>';
+  var rows = ws.map(function(w,i){
+    var win = ws.slice(Math.max(0,i-6), i+1);
+    var sum = win.reduce(function(a,v){ return a+v.kg; },0);
+    return {label:shortDate(w.date), a:w.kg, b:Math.round(sum/win.length*10)/10};
+  });
+  return drawLine(rows, {target:data.profile.target, targetUnit:"kg", aria:"体重の推移"});
+}
+
+/* ---------- 種目の推移 ----------
+   1回の練習でこなした「総量」を見る。目標が変わらなくても、
+   10回が11回になった分がそのまま数字に出るようにするため。      */
+function exValue(id, e){
+  if(id === "run" || id === "walk" || id === "swim") return e.actual;
+  if(e.target.w > 0) return e.target.w * e.actual * e.target.s;  // 総挙上量(kg)
+  return e.actual * e.target.s;                                   // 合計回数／秒
+}
+function exValueLabel(id){
+  if(id === "run" || id === "walk") return "1回あたりの時間（分）";
+  if(id === "swim") return "1回あたりの距離（m）";
+  if(id === "plank") return "合計時間（秒＝目標秒×セット）";
+  if(INIT_TARGET[id].w > 0) return "総挙上量（kg＝重量×回数×セット）";
+  return "合計回数（回×セット）";
+}
+function exHistory(id){
+  var out = [];
+  data.sessions.slice().sort(function(a,b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
+    .forEach(function(s){
+      s.entries.forEach(function(e){ if(e.id === id) out.push({date:s.date, e:e}); });
+    });
+  return out;
+}
+function recordText(id, e){   // 実際にこなした記録の表記
+  var out = "";
+  if(e.target.w > 0) out += e.target.w + "kg × ";
+  out += e.actual + EX[id].unit;
+  if(e.target.s > 1) out += " × " + e.target.s + "セット";
+  return out;
+}
+function recordedIds(){
+  var seen = {};
+  data.sessions.forEach(function(s){ s.entries.forEach(function(e){ seen[e.id] = true; }); });
+  return Object.keys(EX).filter(function(id){ return seen[id]; });
+}
 /* ============================================================
    描画
    ============================================================ */
-var TABS = [["today","今日のメニュー"],["weight","体重"],["log","これまで"],["set","設定"]];
+var TABS = [["today","今日"],["weight","体重"],["trend","推移"],["log","これまで"],["set","設定"]];
 
 function render(){
+  // 開いたまま日付が変わったら、その日のメニューに切り替える
+  if(todayISO() !== loadedDate){
+    loadedDate = todayISO();
+    planKey = WEEK[new Date().getDay()];
+    saved = null;
+  }
   document.getElementById("hd-date").textContent = fmtDate(todayISO());
   document.getElementById("hd-streak").textContent = streak();
 
@@ -392,6 +462,7 @@ function render(){
   var app = document.getElementById("app");
   if(tab==="today")  app.innerHTML = viewToday();
   if(tab==="weight") app.innerHTML = viewWeight();
+  if(tab==="trend")  app.innerHTML = viewTrend();
   if(tab==="log")    app.innerHTML = viewLog();
   if(tab==="set")    app.innerHTML = viewSet();
 }
@@ -485,6 +556,63 @@ function viewWeight(){
   return html;
 }
 
+/* ---------- 推移 ---------- */
+function viewTrend(){
+  var ids = recordedIds();
+  if(!ids.length){
+    return '<div style="border:1px dashed var(--line);padding:36px;text-align:center">'
+      + '<p style="font-family:var(--mincho);font-size:18px;margin:0">まだ推移はありません</p>'
+      + '<p class="muted" style="margin:8px 0 0">2回以上記録すると、種目ごとの伸びが線になって出ます。</p></div>';
+  }
+  if(ids.indexOf(trendId) < 0) trendId = ids[0];
+
+  // 全種目のサマリー（実際にこなした記録どうしを比べる）
+  var html = '<p class="muted" style="letter-spacing:2px;margin:0 0 10px">はじめと今（実際にこなした記録）</p><ul class="trend-sum">';
+  ids.forEach(function(id){
+    var hist = exHistory(id);
+    var f = hist[0].e, l = hist[hist.length-1].e;
+    var fv = exValue(id, f), lv = exValue(id, l);
+    var g = fv > 0 ? Math.round((lv/fv - 1)*100) : null;
+    var gTxt = (g === null) ? "—" : (g > 0 ? "+"+g+"%" : g + "%");
+    var gCol = (g > 0) ? "var(--red)" : "var(--inkSoft)";
+    html += '<li><div class="nm">'+EX[id].name
+         +  '<span class="muted" style="margin-left:8px">'+hist.length+'回</span></div>'
+         +  '<div class="pr">'+recordText(id,f)+' <span style="color:var(--inkSoft)">→</span> '+recordText(id,l)+'</div>'
+         +  '<div class="gr" style="color:'+gCol+'">'+gTxt+'</div></li>';
+  });
+  html += '</ul>';
+
+  // 種目ごとのグラフ
+  var hist = exHistory(trendId);
+  var rows = hist.map(function(h){ return {label:shortDate(h.date), b:exValue(trendId, h.e)}; });
+
+  html += '<div class="row" style="margin:28px 0 12px">'
+    + '<label class="muted">種目 <select class="sel" id="trend-sel">'
+    + ids.map(function(id){
+        return '<option value="'+id+'"'+(id===trendId?' selected':'')+'>'+EX[id].name+'</option>';
+      }).join("")
+    + '</select></label></div>';
+
+  html += '<div class="card" style="padding:18px 10px 8px">'
+    + '<p class="muted" style="margin:0 0 8px;padding-left:10px;letter-spacing:2px">'+exValueLabel(trendId)+'</p>'
+    + drawLine(rows, {fmt:function(v){ return String(Math.round(v)); }, aria:EX[trendId].name+"の推移"})
+    + '</div>';
+
+  html += '<p class="lab muted" style="letter-spacing:2px;margin:26px 0 6px">'+EX[trendId].name+'の記録</p><ul class="whist">'
+    + hist.slice().reverse().map(function(h){
+        return '<li><span>'+fmtDate(h.date)+'</span>'
+             + '<span style="display:inline-grid;place-items:center;width:22px">'+svgMark(h.e.mark,16)+'</span>'
+             + '<span style="font-family:var(--mincho);color:var(--ink)">'
+             +   (h.e.target.w>0 ? h.e.target.w+"kg × " : "")+h.e.actual+EX[trendId].unit
+             +   (h.e.target.s>1 ? " × "+h.e.target.s+"セット" : "")+'</span></li>';
+      }).join("") + '</ul>';
+
+  html += '<p class="muted" style="line-height:1.9;margin-top:16px">'
+    + 'グラフは1回の練習でこなした総量です。目標が同じ日でも、10回が11回になればその分だけ上がります。'
+    + '重さを上げた直後は回数が落ちるので一度下がりますが、そこからまた積み上がれば順調です。</p>';
+  return html;
+}
+
 /* ---------- これまで ---------- */
 function viewLog(){
   if(data.sessions.length === 0){
@@ -575,7 +703,8 @@ document.addEventListener("keydown", function(ev){
 });
 
 document.addEventListener("change", function(ev){
-  if(ev.target.id === "im-json") importJSON(ev.target.files[0]);
+  if(ev.target.id === "im-json"){ importJSON(ev.target.files[0]); return; }
+  if(ev.target.id === "trend-sel"){ trendId = ev.target.value; render(); }
 });
 
 /* ---------- 保存処理 ---------- */
